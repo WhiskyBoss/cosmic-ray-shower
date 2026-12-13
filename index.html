@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宇宙線空氣簇射模擬｜Cosmic-Ray Air Shower</title>
+<style>
+:root{--bg:#0b1020;--card:#151c33;--card2:#1b2440;--ink:#e8ecf8;--mut:#9aa7c7;--acc:#ffb347;--acc2:#6fd3ff;--acc3:#ff7a9e;--ok:#7ee2a8;--line:#2a3560}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+header{padding:28px 18px 8px;max-width:1080px;margin:auto}
+h1{margin:0 0 6px;font-size:clamp(1.5rem,5vw,2.3rem)}
+h2{font-size:1.15rem;margin:0 0 10px;color:var(--acc)}
+h3{font-size:1rem;margin:14px 0 6px;color:var(--acc2)}
+.sub{color:var(--mut);max-width:760px}
+main{max-width:1080px;margin:auto;padding:14px 14px 30px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;gap:16px}
+@media(min-width:820px){.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:repeat(3,1fr)}}
+label{display:block;font-size:.92rem;color:var(--mut);margin:12px 0 4px}
+label b{color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+select,input[type=number]{width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:1rem}
+button{background:var(--acc);color:#231600;border:0;border-radius:9px;padding:10px 14px;font-size:.95rem;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
+button.ghost{background:var(--card2);color:var(--ink);border:1px solid var(--line);font-weight:600}
+button:active{transform:translateY(1px)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:10px}
+.stat .k{font-size:.8rem;color:var(--mut)}
+.stat .v{font-size:1.22rem;font-weight:800;color:var(--acc2);word-break:break-all}
+.stat .u{font-size:.78rem;color:var(--mut)}
+canvas{width:100%;height:auto;display:block;background:#0a0f22;border:1px solid var(--line);border-radius:11px}
+.note{font-size:.88rem;color:var(--mut)}
+.tag{display:inline-block;background:#2a2140;color:var(--acc);border:1px solid #57451f;border-radius:999px;padding:1px 9px;font-size:.78rem;margin-left:6px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}
+.legend{font-size:.85rem;color:var(--mut);margin-top:6px}
+.sw{display:inline-block;width:12px;height:4px;border-radius:2px;vertical-align:middle;margin:0 4px 0 10px}
+footer{max-width:1080px;margin:auto;padding:0 18px 36px;color:var(--mut);font-size:.85rem}
+code{background:var(--card2);padding:1px 6px;border-radius:6px;color:var(--acc2)}
+.formula{background:var(--card2);border-left:3px solid var(--acc);padding:8px 12px;border-radius:0 9px 9px 0;margin:8px 0;font-size:.95rem;overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+<h1>🌌 宇宙線空氣簇射模擬</h1>
+<p class="sub">一顆超高能宇宙線撞進大氣層，會像雪崩一樣繁衍出數十億個次級粒子——這就是「廣延空氣簇射」（extensive air shower）。本頁用 <b>Heitler 教學模型</b>與 Gaisser–Hillas 縱向剖面，估計簇射最大值深度 X<sub>max</sub>、粒子數、緲子數與逐次碰撞的漲落。<span class="tag">教學模型 · 估計值</span></p>
+</header>
+<main>
+
+<section class="card">
+<h2>① 初級粒子設定</h2>
+<div class="grid grid2">
+<div>
+<label for="logE">初級粒子能量 log₁₀(E / eV)：<b id="logEVal"></b></label>
+<input id="logE" type="range" min="14" max="20.7" step="0.01" value="18.5">
+<div>
+<button class="ghost" data-preset-e="15.48">膝部 ~3×10¹⁵ eV</button>
+<button class="ghost" data-preset-e="18.7">踝部 ~5×10¹⁸ eV</button>
+<button class="ghost" data-preset-e="19.7">GZK ~5×10¹⁹ eV</button>
+<button class="ghost" data-preset-e="20.5">Oh-My-God 粒子</button>
+</div>
+<label for="comp">成分（原子核質量數 A）</label>
+<select id="comp">
+<option value="p">質子 p（A=1）</option>
+<option value="he">氦 He（A=4）</option>
+<option value="cno">碳氮氧 CNO（A≈14）</option>
+<option value="fe">鐵 Fe（A=56）</option>
+</select>
+</div>
+<div>
+<label for="zenith">天頂角（0° = 垂直入射）：<b id="zenithVal"></b></label>
+<input id="zenith" type="range" min="0" max="60" step="1" value="0">
+<label for="obsAlt">觀測站海拔：<b id="obsAltVal"></b></label>
+<input id="obsAlt" type="range" min="0" max="4" step="0.1" value="1.4">
+<label for="beta">Heitler–Matthews β（緲子數指數，近似）：<b id="betaVal"></b></label>
+<input id="beta" type="range" min="0.85" max="0.93" step="0.01" value="0.90">
+</div>
+</div>
+<div class="stats" id="statGrid"></div>
+<p class="note">⚠️ 以上皆為<b>教學模型估計</b>，不是觀測數據。真實簇射需用 CORSIKA 等完整 Monte Carlo 模擬強子交互作用模型；X<sub>max</sub> 的系統誤差可達數十 g/cm²。</p>
+</section>
+
+<section class="card">
+<h2>② 簇射發展視覺化<span class="tag">示意圖</span></h2>
+<canvas id="showerCanvas" width="960" height="520" aria-label="空氣簇射示意圖"></canvas>
+<div style="margin-top:10px">
+<button id="animBtn">▶ 播放簇射發展動畫</button>
+<button id="reseedBtn" class="ghost">🎲 換一顆隨機簇射</button>
+</div>
+<p class="note">示意圖：粒子分支為隨機產生的視覺效果（非逐粒子模擬），但縱向尺度依模型的大氣深度 X（g/cm²）與 X<sub>max</sub> 位置繪製；海拔換算用指數大氣近似 X ≈ 1030·exp(−h/8.4 km) g/cm²。</p>
+</section>
+
+<div class="grid grid2">
+<section class="card">
+<h2>③ 縱向剖面 N(X)</h2>
+<canvas id="profileCanvas" width="640" height="440" aria-label="縱向剖面圖"></canvas>
+<p class="legend">成分（模型估計）：
+<span class="sw" style="background:#6fd3ff"></span>電子 e±
+<span class="sw" style="background:#ffb347"></span>光子 γ
+<span class="sw" style="background:#ff7a9e"></span>緲子 μ±
+</p>
+<p class="note">電磁成分以 Gaisser–Hillas 函數近似；光子數取電子數的約 5.5 倍（簇射最大值附近的典型比值，近似）；緲子以邏輯斯諦曲線描述其累積產生、且幾乎不衰減地抵達地面——所以「老」簇射在地面以緲子為主。</p>
+</section>
+
+<section class="card">
+<h2>④ Monte Carlo：逐次簇射漲落</h2>
+<canvas id="mcCanvas" width="640" height="440" aria-label="Xmax 分布直方圖"></canvas>
+<div style="margin-top:10px">
+<button id="mcBtn">🎲 模擬 1000 次簇射</button>
+<span class="note" id="mcOut"></span>
+</div>
+<p class="note">第一次交互作用深度 X₁ 依指數分布抽樣（平均自由程 λ<sub>int</sub> 依成分縮放，近似）；X<sub>max</sub> 漲落 = 0.5·(X₁−λ<sub>int</sub>) + 高斯發展漲落。質子漲落大、鐵核漲落小——這正是實驗上用 X<sub>max</sub> 分布推斷成分的原理。</p>
+</section>
+</div>
+
+<section class="card">
+<h2>⑤ Heitler 模型：為什麼 X<sub>max</sub> 只隨 log E 緩慢增加？</h2>
+<div class="formula">電磁簇射（Heitler）：每一輻射長度 X₀ = 36.7 g/cm² 粒子數翻倍、能量減半，直到粒子能量降到臨界能量 E<sub>c</sub> ≈ 81 MeV（空氣）為止。<br>
+X<sub>max</sub><sup>EM</sup> ≈ X₀ · ln(E₀/E<sub>c</sub>)，&nbsp; N<sub>max</sub> ≈ E₀/E<sub>c</sub>，&nbsp; 世代數 n = log₂(E₀/E<sub>c</sub>)</div>
+<div class="stats" id="heitlerGrid"></div>
+<p class="note">強子簇射比純電磁簇射更複雜：能量先經強子交互作用分配給 π⁰（→電磁成分）與帶電 π（→緲子）等，且有非彈性度與第一次交互作用深度。本頁強子 X<sub>max</sub> 採教學參數化（近似）：
+<code>X_max ≈ 730 + 58·log₁₀(E/10¹⁸ eV) − 58·log₁₀(A)</code> g/cm²，
+其中 58 g/cm²/decade 為延伸率（elongation rate）典型值；重核以「疊加模型」理解為 A 個能量 E/A 的核子簇射疊加，故 X<sub>max</sub> 較淺、緲子較多。緲子數採 Heitler–Matthews 模型：
+<code>N_μ ≈ (E/E_dec)^β · A^(1−β)</code>，E<sub>dec</sub> ≈ 20 GeV（π 介子衰變臨界能量，近似）。</p>
+</section>
+
+<section class="card">
+<h2>⑥ 能譜背景：膝部、踝部與 GZK 截止</h2>
+<canvas id="spectrumCanvas" width="960" height="420" aria-label="宇宙線能譜示意圖"></canvas>
+<p class="note"><b>示意圖（相對流量，任意單位）</b>：能譜近似冪律，膝部（~3×10¹⁵ eV）後變陡（指數約 −2.7 → −3.1，一般認為銀河系加速源達上限）、踝部（~5×10¹⁸ eV）後變平（−2.6，河外成分接手）。<b>GZK 截止</b>：能量 ≳ 5×10¹⁹ eV 的質子會與宇宙微波背景光子作用 p + γ<sub>CMB</sub> → Δ⁺ → p/n + π，迅速損失能量，因此可觀測的此類粒子來源被限制在約 100 Mpc 內（GZK 視界）；重核則受光致蛻變。圖中橘點為目前選定的能量。能量越高、流量越稀有：10¹⁹ eV 以上約每平方公里每年不到 1 顆（數量級估計），需 Pierre Auger 天文台（3000 km²）這類巨型陣列。</p>
+<div class="stats" id="contextGrid"></div>
+</section>
+
+<section class="card">
+<h2>⑦ 成分比較（同能量）</h2>
+<div style="overflow-x:auto"><table id="compTable">
+<thead><tr><th>成分</th><th>A</th><th>X<sub>max</sub> (g/cm²)</th><th>λ<sub>int</sub> (g/cm²)</th><th>N<sub>μ</sub>（估計）</th><th>X<sub>max</sub> 漲落 σ</th></tr></thead>
+<tbody id="compBody"></tbody>
+</table></div>
+<p class="note">同一總能量下：鐵核簇射較淺（X<sub>max</sub> 小）、緲子較多、漲落較小。數值皆為本頁教學模型估計。</p>
+</section>
+
+</main>
+<footer>
+<p><b>免責聲明：</b>本網站為非營利教育用途，內容為簡化教學模型（Heitler／Heitler–Matthews／Gaisser–Hillas 近似）的估計與示意，並非觀測數據，也不構成任何專業或研究建議。實際宇宙線物理請參閱 Pierre Auger Observatory、Telescope Array 等實驗的正式文獻。</p>
+<p>Cosmic-Ray Air Shower · 教學模型 · 所有計算皆在本機瀏覽器完成</p>
+</footer>
+
+<script>
+(function(){
+'use strict';
+var X0=36.7;               // 輻射長度 g/cm2 (air)
+var EC_EM_EV=81e6;         // 電磁臨界能量 eV (air, approx)
+var LAMBDA_GH=70;          // Gaisser-Hillas lambda g/cm2 (approx)
+var ELONGATION=58;         // g/cm2 per decade (approx)
+var XMAX_REF=730;          // proton Xmax at 1e18 eV (approx)
+var SEA_DEPTH=1030;        // g/cm2
+var SCALE_H_KM=8.4;        // km, approx
+var E_DEC_GEV=20;          // pion decay energy GeV (approx)
+var EV_TO_J=1.602176634e-19;
+
+var COMPOSITIONS={
+  p:{A:1,Z:1,name:'質子 p'},
+  he:{A:4,Z:2,name:'氦 He'},
+  cno:{A:14,Z:7,name:'碳氮氧 CNO'},
+  fe:{A:56,Z:26,name:'鐵 Fe'}
+};
+
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+
+// 純電磁 Heitler 模型
+function heitlerEM(EeV){
+  var ratio=Math.max(EeV,EC_EM_EV)/EC_EM_EV;
+  return {
+    xmax:X0*Math.log(ratio),
+    nmax:ratio,
+    generations:Math.log(ratio)/Math.log(2)
+  };
+}
+// 強子簇射 Xmax 教學參數化 (superposition)
+function xmaxHadronic(EeV,A){
+  return XMAX_REF+ELONGATION*Math.log10(EeV/1e18)-ELONGATION*Math.log10(A);
+}
+// 第一次交互作用平均自由程 (approx scaling)
+function interactionLength(A){return 85*Math.pow(A,-1/3);}
+// 電磁成分最大粒子數 (order-of-magnitude estimate)
+function nMaxEM(EeV){return 8e8*Math.pow(EeV/1e18,0.97);}
+// Heitler-Matthews 緲子數
+function muonNumber(EeV,A,beta){
+  beta=(beta===undefined?0.90:beta);
+  return Math.pow((EeV/1e9)/E_DEC_GEV,beta)*Math.pow(A,1-beta);
+}
+// Gaisser-Hillas 縱向剖面
+function ghProfile(X,xmax,nmax,lambda,x0){
+  lambda=(lambda===undefined?LAMBDA_GH:lambda);
+  x0=(x0===undefined?0:x0);
+  if(X<=x0)return 0;
+  var t=(X-x0)/(xmax-x0);
+  return nmax*Math.pow(t,(xmax-x0)/lambda)*Math.exp((xmax-X)/lambda);
+}
+// 緲子累積比例 (logistic, approx)
+function muonFractionAt(X,xmax){
+  return 1/(1+Math.exp(-(X-0.55*xmax)/(0.18*xmax)));
+}
+function componentsAt(X,EeV,A,beta){
+  var xmax=xmaxHadronic(EeV,A);
+  var ne=ghProfile(X,xmax,nMaxEM(EeV));
+  var nmu=muonNumber(EeV,A,beta)*muonFractionAt(X,xmax);
+  return {electrons:ne,photons:5.5*ne,muons:nmu,charged:ne+nmu,xmax:xmax};
+}
+function showerAge(X,xmax){return 3*X/(X+2*xmax);}
+function slantDepth(verticalDepth,zenithDeg){
+  return verticalDepth/Math.cos(zenithDeg*Math.PI/180);
+}
+function depthOfAltitude(altKm){return SEA_DEPTH*Math.exp(-altKm/SCALE_H_KM);}
+function altitudeOfDepth(X){return SCALE_H_KM*Math.log(SEA_DEPTH/Math.max(X,1e-6));}
+function energyJoules(EeV){return EeV*EV_TO_J;}
+
+// 能譜示意: 相對流量 (arbitrary units), 分段冪律 + GZK 壓抑 (schematic)
+function spectrumFlux(EeV){
+  var logE=Math.log10(EeV), knee=Math.log10(3e15), ankle=Math.log10(5e18);
+  var logF=0; // at 1e15 eV
+  if(logE<15)logF=-2.7*(logE-15);
+  var pts=[[15,-2.7],[knee,-3.1],[ankle,-2.6]];
+  var prev=15;
+  for(var i=0;i<pts.length;i++){
+    var segEnd=(i+1<pts.length)?pts[i+1][0]:logE;
+    var from=Math.max(prev,15), to=Math.min(segEnd,logE);
+    if(to>from)logF+=pts[i][1]*(to-from);
+    prev=segEnd;
+    if(logE<=segEnd)break;
+  }
+  var f=Math.pow(10,logF);
+  f/=1+Math.pow(EeV/6e19,2); // GZK-like suppression, schematic
+  return f;
+}
+
+// seeded RNG
+function mulberry32(seed){
+  var a=seed>>>0;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function gauss(rng){
+  var u=0,v=0;
+  while(u===0)u=rng();
+  while(v===0)v=rng();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+function xmaxSigmaDev(A){return 18+17/Math.sqrt(A);} // development fluctuation, approx
+function monteCarlo(EeV,A,n,seed){
+  n=n||1000; seed=(seed===undefined?12345:seed);
+  var rng=mulberry32(seed);
+  var lam=interactionLength(A), mean=xmaxHadronic(EeV,A), sd=xmaxSigmaDev(A);
+  var samples=[],sum=0,sumX1=0;
+  for(var i=0;i<n;i++){
+    var x1=-lam*Math.log(1-rng());
+    var xm=mean+0.5*(x1-lam)+gauss(rng)*sd;
+    samples.push(xm);sum+=xm;sumX1+=x1;
+  }
+  var m=sum/n,varr=0;
+  for(var j=0;j<n;j++)varr+=(samples[j]-m)*(samples[j]-m);
+  return {samples:samples,mean:m,std:Math.sqrt(varr/n),meanX1:sumX1/n,n:n,lambdaInt:lam,expectedMean:mean};
+}
+
+function simulate(opts){
+  var EeV=Math.pow(10,opts.logE), A=COMPOSITIONS[opts.comp].A;
+  var xmax=xmaxHadronic(EeV,A);
+  var vertDepth=depthOfAltitude(opts.obsAltKm);
+  var groundSlant=slantDepth(vertDepth,opts.zenithDeg);
+  var ground=componentsAt(groundSlant,EeV,A,opts.beta);
+  var atMax=componentsAt(xmax,EeV,A,opts.beta);
+  return {
+    EeV:EeV,A:A,xmax:xmax,xmaxAltKm:altitudeOfDepth(xmax/Math.cos(opts.zenithDeg*Math.PI/180)),
+    nmax:nMaxEM(EeV),nmu:muonNumber(EeV,A,opts.beta),
+    lambdaInt:interactionLength(A),
+    vertDepth:vertDepth,groundSlant:groundSlant,
+    ground:ground,atMax:atMax,
+    age:showerAge(groundSlant,xmax),
+    joules:energyJoules(EeV),
+    heitler:heitlerEM(EeV)
+  };
+}
+
+// ---------- UI ----------
+var state={logE:18.5,comp:'p',zenithDeg:0,obsAltKm:1.4,beta:0.90,seed:20261214,mc:null,result:null};
+function $(id){return document.getElementById(id);}
+function fmtSci(x){
+  if(!isFinite(x))return '—';
+  if(x===0)return '0';
+  var e=Math.floor(Math.log10(Math.abs(x)));
+  if(e>=-2&&e<=4)return x.toLocaleString('en-US',{maximumFractionDigits:2});
+  var m=x/Math.pow(10,e);
+  var sup=String(e).replace(/-/g,'⁻').replace(/[0-9]/g,function(c){return '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c];});
+  return m.toFixed(2)+'×10'+sup;
+}
+function stat(k,v,u){return '<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="u">'+(u||'')+'</div></div>';}
+
+function ctxOf(id){var c=$(id);if(!c||!c.getContext)return null;try{return c.getContext('2d');}catch(e){return null;}}
+
+function drawProfile(r){
+  var c=$('profileCanvas'),ctx=ctxOf('profileCanvas');if(!ctx)return;
+  var W=c.width,H=c.height,L=64,R=14,T=16,B=42;
+  ctx.clearRect(0,0,W,H);
+  var xMaxAxis=Math.max(1200,r.groundSlant*1.05);
+  var yTop=Math.log10(Math.max(r.atMax.photons,10))*1.08,yBot=2;
+  function X(x){return L+(W-L-R)*x/xMaxAxis;}
+  function Y(n){return T+(H-T-B)*(1-(Math.log10(Math.max(n,Math.pow(10,yBot)))-yBot)/(yTop-yBot));}
+  ctx.strokeStyle='#2a3560';ctx.fillStyle='#9aa7c7';ctx.font='12px system-ui';
+  for(var gx=0;gx<=xMaxAxis;gx+=200){ctx.beginPath();ctx.moveTo(X(gx),T);ctx.lineTo(X(gx),H-B);ctx.stroke();ctx.fillText(gx,X(gx)-12,H-B+18);}
+  for(var gy=Math.ceil(yBot);gy<=yTop;gy+=2){ctx.beginPath();ctx.moveTo(L,Y(Math.pow(10,gy)));ctx.lineTo(W-R,Y(Math.pow(10,gy)));ctx.stroke();ctx.fillText('10'+gy,18,Y(Math.pow(10,gy))+4);}
+  ctx.fillText('大氣深度 X (g/cm²)',W/2-50,H-6);
+  ctx.fillText('粒子數 N（對數）',L,T-4);
+  var series=[['photons','#ffb347'],['electrons','#6fd3ff'],['muons','#ff7a9e']];
+  series.forEach(function(s){
+    ctx.strokeStyle=s[1];ctx.lineWidth=2.4;ctx.beginPath();
+    for(var i=0;i<=160;i++){
+      var x=xMaxAxis*i/160;
+      var comp=componentsAt(x,r.EeV,r.A,state.beta);
+      var px=X(x),py=Y(comp[s[0]]);
+      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+  });
+  ctx.lineWidth=1;
+  // Xmax marker
+  ctx.strokeStyle='#7ee2a8';ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(X(r.xmax),T);ctx.lineTo(X(r.xmax),H-B);ctx.stroke();
+  ctx.strokeStyle='#e8ecf8';
+  ctx.beginPath();ctx.moveTo(X(r.groundSlant),T);ctx.lineTo(X(r.groundSlant),H-B);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#7ee2a8';ctx.fillText('Xmax',X(r.xmax)+4,T+14);
+  ctx.fillStyle='#e8ecf8';ctx.fillText('地面（斜深度）',Math.min(X(r.groundSlant)+4,W-110),T+30);
+}
+
+function drawSpectrum(r){
+  var c=$('spectrumCanvas'),ctx=ctxOf('spectrumCanvas');if(!ctx)return;
+  var W=c.width,H=c.height,L=70,R=20,T=18,B=44;
+  ctx.clearRect(0,0,W,H);
+  var lo=14,hi=20.7;
+  var fTop=Math.log10(spectrumFlux(1e14)),fBot=Math.log10(spectrumFlux(Math.pow(10,20.7)))-0.5;
+  function X(le){return L+(W-L-R)*(le-lo)/(hi-lo);}
+  function Y(f){return T+(H-T-B)*(1-(Math.log10(f)-fBot)/(fTop-fBot));}
+  ctx.strokeStyle='#2a3560';ctx.fillStyle='#9aa7c7';ctx.font='12px system-ui';
+  for(var le=14;le<=20;le++){ctx.beginPath();ctx.moveTo(X(le),T);ctx.lineTo(X(le),H-B);ctx.stroke();ctx.fillText('10'+le,X(le)-14,H-B+18);}
+  ctx.fillText('能量 E (eV)',W/2-34,H-6);
+  ctx.fillText('相對流量（任意單位，對數）',L,T-4);
+  ctx.strokeStyle='#6fd3ff';ctx.lineWidth=2.6;ctx.beginPath();
+  for(var i=0;i<=200;i++){
+    var e=lo+(hi-lo)*i/200;
+    var px=X(e),py=Y(spectrumFlux(Math.pow(10,e)));
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.stroke();ctx.lineWidth=1;
+  var marks=[[Math.log10(3e15),'膝部'],[Math.log10(5e18),'踝部'],[Math.log10(5e19),'GZK']];
+  ctx.setLineDash([5,4]);
+  marks.forEach(function(m){
+    ctx.strokeStyle='#ffb347';ctx.beginPath();ctx.moveTo(X(m[0]),T);ctx.lineTo(X(m[0]),H-B);ctx.stroke();
+    ctx.fillStyle='#ffb347';ctx.fillText(m[1],X(m[0])-12,T+14);
+  });
+  ctx.setLineDash([]);
+  ctx.fillStyle='#ff7a9e';ctx.beginPath();
+  ctx.arc(X(state.logE),Y(spectrumFlux(r.EeV)),6,0,2*Math.PI);ctx.fill();
+  ctx.fillText('目前能量',Math.min(X(state.logE)+9,W-70),Y(spectrumFlux(r.EeV))-8);
+}
+
+function drawHistogram(mc){
+  var c=$('mcCanvas'),ctx=ctxOf('mcCanvas');if(!ctx||!mc)return;
+  var W=c.width,H=c.height,L=48,R=14,T=16,B=42;
+  ctx.clearRect(0,0,W,H);
+  var lo=Math.min.apply(null,mc.samples),hi=Math.max.apply(null,mc.samples);
+  var pad=(hi-lo)*0.08+1;lo-=pad;hi+=pad;
+  var bins=28,counts=new Array(bins).fill(0);
+  mc.samples.forEach(function(s){
+    var i=Math.min(bins-1,Math.floor((s-lo)/(hi-lo)*bins));counts[i]++;
+  });
+  var cmax=Math.max.apply(null,counts);
+  function X(x){return L+(W-L-R)*(x-lo)/(hi-lo);}
+  ctx.fillStyle='#9aa7c7';ctx.font='12px system-ui';
+  for(var b=0;b<bins;b++){
+    var x0=X(lo+(hi-lo)*b/bins),x1=X(lo+(hi-lo)*(b+1)/bins);
+    var h=(H-T-B)*counts[b]/cmax;
+    ctx.fillStyle='#3d5a99';ctx.fillRect(x0+1,H-B-h,x1-x0-2,h);
+  }
+  ctx.fillStyle='#9aa7c7';
+  ctx.fillText(Math.round(lo),L,H-B+18);
+  ctx.fillText(Math.round(hi),W-R-30,H-B+18);
+  ctx.fillText('Xmax (g/cm²)',W/2-36,H-6);
+  ctx.strokeStyle='#ffb347';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(X(mc.mean),T);ctx.lineTo(X(mc.mean),H-B);ctx.stroke();
+  ctx.lineWidth=1;ctx.fillStyle='#ffb347';
+  ctx.fillText('平均 '+mc.mean.toFixed(0),Math.min(X(mc.mean)+5,W-90),T+14);
+}
+
+// 簇射示意: seeded branching cascade
+var animT=1,animId=null;
+function drawShower(r,t){
+  var c=$('showerCanvas'),ctx=ctxOf('showerCanvas');if(!ctx)return;
+  var W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+  var groundY=H-46,topY=26;
+  var xAxisMax=Math.max(1100,r.groundSlant);
+  function Y(depth){return topY+(groundY-topY)*depth/xAxisMax;}
+  // atmosphere bands
+  var grad=ctx.createLinearGradient(0,topY,0,groundY);
+  grad.addColorStop(0,'#0a0f22');grad.addColorStop(1,'#1d2c52');
+  ctx.fillStyle=grad;ctx.fillRect(0,topY,W,groundY-topY);
+  ctx.font='12px system-ui';ctx.fillStyle='#9aa7c7';
+  [0,200,400,600,800,1000].forEach(function(d){
+    if(d>xAxisMax)return;
+    ctx.strokeStyle='rgba(90,110,170,.25)';ctx.beginPath();ctx.moveTo(0,Y(d));ctx.lineTo(W,Y(d));ctx.stroke();
+    ctx.fillText('X='+d+' g/cm²（海拔約 '+Math.max(0,altitudeOfDepth(d)).toFixed(1)+' km）',8,Y(d)-4);
+  });
+  // ground
+  ctx.fillStyle='#2e4a2e';ctx.fillRect(0,groundY,W,H-groundY);
+  ctx.fillStyle='#cfe8cf';ctx.fillText('地面／觀測站（海拔 '+state.obsAltKm.toFixed(1)+' km，垂直深度 '+r.vertDepth.toFixed(0)+' g/cm²）',8,groundY+20);
+  // Xmax line
+  ctx.strokeStyle='#7ee2a8';ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(0,Y(r.xmax));ctx.lineTo(W,Y(r.xmax));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#7ee2a8';ctx.fillText('Xmax = '+r.xmax.toFixed(0)+' g/cm²',W-170,Y(r.xmax)-6);
+  // cascade particles (visual only)
+  var rng=mulberry32(state.seed);
+  var cx=W*0.5,front=t*xAxisMax;
+  var spreadMax=40+230*Math.min(1,(state.logE-14)/6);
+  var nP=520;
+  for(var i=0;i<nP;i++){
+    var u=rng(),v=rng(),w2=rng();
+    // depth distribution peaked near Xmax
+    var depth=r.xmax+(u+v-1)*r.xmax*0.85;
+    if(depth<8||depth>xAxisMax)continue;
+    if(depth>front)continue;
+    var width=spreadMax*Math.pow(depth/r.xmax,1.4)*(depth>r.xmax?1+(depth-r.xmax)/900:1);
+    var off=(w2*2-1)*width*Math.sqrt(rng());
+    var tilt=Math.tan(state.zenithDeg*Math.PI/180)*depth/xAxisMax*180;
+    var px=cx+off+tilt*(depth/xAxisMax),py=Y(depth);
+    var kind=rng();
+    ctx.fillStyle=kind<0.72?'rgba(255,179,71,.85)':(kind<0.92?'rgba(111,211,255,.9)':'rgba(255,122,158,.95)');
+    var rad=kind<0.72?1.4:2.1;
+    ctx.beginPath();ctx.arc(px,py,rad,0,2*Math.PI);ctx.fill();
+  }
+  // primary track
+  var tiltTop=Math.tan(state.zenithDeg*Math.PI/180)*0;
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(cx+tiltTop,topY-14);
+  ctx.lineTo(cx+Math.tan(state.zenithDeg*Math.PI/180)*Math.min(front,xAxisMax)/xAxisMax*180,Y(Math.min(front,r.lambdaInt*2.2)));
+  ctx.stroke();ctx.lineWidth=1;
+  ctx.fillStyle='#fff';ctx.fillText('初級粒子 '+COMPOSITIONS[state.comp].name+'，E=10^'+state.logE.toFixed(2)+' eV',cx+12,topY+2);
+  ctx.fillStyle='#9aa7c7';
+  ctx.fillText('● 光子  ● 電子  ● 緲子（顏色比例僅示意）',8,H-8);
+}
+
+function update(){
+  state.logE=parseFloat($('logE').value);
+  state.comp=$('comp').value;
+  state.zenithDeg=parseFloat($('zenith').value);
+  state.obsAltKm=parseFloat($('obsAlt').value);
+  state.beta=parseFloat($('beta').value);
+  var r=simulate(state);state.result=r;
+  $('logEVal').textContent='10^'+state.logE.toFixed(2)+' eV（'+fmtSci(r.EeV)+' eV）';
+  $('zenithVal').textContent=state.zenithDeg.toFixed(0)+'°';
+  $('obsAltVal').textContent=state.obsAltKm.toFixed(1)+' km';
+  $('betaVal').textContent=state.beta.toFixed(2);
+  $('statGrid').innerHTML=
+    stat('Xmax（簇射最大值深度）',r.xmax.toFixed(0),'g/cm²（模型估計）')+
+    stat('Xmax 對應海拔',r.xmaxAltKm.toFixed(1),'km（指數大氣近似）')+
+    stat('Nmax 電磁粒子數',fmtSci(r.nmax),'數量級估計')+
+    stat('緲子總數 Nμ',fmtSci(r.nmu),'Heitler–Matthews 估計')+
+    stat('第一次交互作用 λint',r.lambdaInt.toFixed(0),'g/cm²（平均，近似）')+
+    stat('地面斜深度',r.groundSlant.toFixed(0),'g/cm²')+
+    stat('地面電子數',fmtSci(r.ground.electrons),'模型估計')+
+    stat('地面緲子數',fmtSci(r.ground.muons),'模型估計')+
+    stat('簇射年齡 s（地面）',r.age.toFixed(2),'s=1 於 Xmax；>1 為老簇射')+
+    stat('單粒子動能',fmtSci(r.joules),'焦耳 J');
+  $('heitlerGrid').innerHTML=
+    stat('純電磁 Heitler Xmax',r.heitler.xmax.toFixed(0),'g/cm² = X₀·ln(E/Ec)')+
+    stat('純電磁 Nmax = E/Ec',fmtSci(r.heitler.nmax),'粒子')+
+    stat('世代數 log₂(E/Ec)',r.heitler.generations.toFixed(1),'代')+
+    stat('強子模型 Xmax',r.xmax.toFixed(0),'g/cm²（教學參數化）');
+  var baseball=r.joules/1; // ~1 J? actually baseball 95mph ~ 100J; use tennis serve ~? keep generic
+  $('contextGrid').innerHTML=
+    stat('能量換算',fmtSci(r.joules),'J（1 eV = 1.602×10⁻¹⁹ J）')+
+    stat('約等於', (r.joules>=0.01? (r.joules).toFixed(2)+' J 宏觀動能':'遠小於 1 焦耳'),'10²⁰ eV ≈ 16 J，如一顆快速棒球的動能數量級')+
+    stat('相對流量（示意）',fmtSci(spectrumFlux(r.EeV)),'任意單位，以 10¹⁵ eV 為 1');
+  // composition table
+  var rows='';
+  Object.keys(COMPOSITIONS).forEach(function(k){
+    var cp=COMPOSITIONS[k];
+    var mcStd=Math.sqrt(Math.pow(0.5*interactionLength(cp.A),2)+Math.pow(xmaxSigmaDev(cp.A),2));
+    rows+='<tr'+(k===state.comp?' style="color:#ffb347"':'')+'><td>'+cp.name+'</td><td>'+cp.A+'</td><td>'+
+      xmaxHadronic(r.EeV,cp.A).toFixed(0)+'</td><td>'+interactionLength(cp.A).toFixed(0)+'</td><td>'+
+      fmtSci(muonNumber(r.EeV,cp.A,state.beta))+'</td><td>'+mcStd.toFixed(0)+' g/cm²</td></tr>';
+  });
+  $('compBody').innerHTML=rows;
+  drawShower(r,animT);
+  drawProfile(r);
+  drawSpectrum(r);
+  if(state.mc)drawHistogram(state.mc);
+  return r;
+}
+
+function runMC(){
+  var r=state.result||update();
+  state.mc=monteCarlo(r.EeV,r.A,1000,state.seed);
+  $('mcOut').textContent='n=1000，平均 Xmax = '+state.mc.mean.toFixed(1)+' g/cm²，σ = '+state.mc.std.toFixed(1)+' g/cm²，平均 X₁ = '+state.mc.meanX1.toFixed(1)+' g/cm²（λint = '+state.mc.lambdaInt.toFixed(0)+'）';
+  drawHistogram(state.mc);
+  return state.mc;
+}
+
+['logE','comp','zenith','obsAlt','beta'].forEach(function(id){
+  $(id).addEventListener('input',function(){state.mc=null;$('mcOut').textContent='';update();});
+  $(id).addEventListener('change',update);
+});
+document.querySelectorAll('[data-preset-e]').forEach(function(b){
+  b.addEventListener('click',function(){$('logE').value=b.getAttribute('data-preset-e');update();});
+});
+$('mcBtn').addEventListener('click',runMC);
+$('reseedBtn').addEventListener('click',function(){state.seed=(state.seed*1103515245+12345)>>>0;update();});
+$('animBtn').addEventListener('click',function(){
+  if(animId&&typeof cancelAnimationFrame!=='undefined')cancelAnimationFrame(animId);
+  var start=null;
+  function step(ts){
+    if(!start)start=ts;
+    animT=Math.min(1,(ts-start)/2600);
+    drawShower(state.result,animT);
+    if(animT<1&&typeof requestAnimationFrame!=='undefined')animId=requestAnimationFrame(step);
+  }
+  animT=0;
+  if(typeof requestAnimationFrame!=='undefined')animId=requestAnimationFrame(step);
+  else{animT=1;drawShower(state.result,1);}
+});
+
+update();
+runMC();
+
+window.__app={
+  state:state,COMPOSITIONS:COMPOSITIONS,
+  X0:X0,EC_EM_EV:EC_EM_EV,LAMBDA_GH:LAMBDA_GH,ELONGATION:ELONGATION,
+  heitlerEM:heitlerEM,xmaxHadronic:xmaxHadronic,interactionLength:interactionLength,
+  nMaxEM:nMaxEM,muonNumber:muonNumber,ghProfile:ghProfile,muonFractionAt:muonFractionAt,
+  componentsAt:componentsAt,showerAge:showerAge,slantDepth:slantDepth,
+  depthOfAltitude:depthOfAltitude,altitudeOfDepth:altitudeOfDepth,
+  energyJoules:energyJoules,spectrumFlux:spectrumFlux,
+  monteCarlo:monteCarlo,simulate:simulate,update:update,runMC:runMC,mulberry32:mulberry32
+};
+})();
+</script>
+</body>
+</html>
