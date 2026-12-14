@@ -1,6 +1,6 @@
 # 宇宙線空氣簇射模擬｜Cosmic-Ray Air Shower
 
-線上版：https://kavalan-whisky.github.io/cosmic-ray-shower/
+線上版：https://whiskyboss.github.io/cosmic-ray-shower/
 
 以 Heitler 教學模型互動探索超高能宇宙線的廣延空氣簇射（extensive air shower）。
 
